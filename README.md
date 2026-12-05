@@ -2,6 +2,8 @@
 
 (Formerly known as Trainguy's Animation Overhaul)
 
+This version of the project is an unofficial fork that provides support for versions 26.x and later.
+
 Locomotion is a Minecraft: Java mod centered around giving the game's entities and blocks complex gameplay-driven animations through a real-time animation system inspired by Unreal Engine's Animation Blueprints.
 
 > **Warning!**
