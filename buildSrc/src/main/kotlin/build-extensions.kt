@@ -1,4 +1,4 @@
-import dev.kikugie.stonecutter.build.StonecutterBuild
+import dev.kikugie.stonecutter.build.StonecutterBuildExtension
 import org.gradle.api.Project
 import org.gradle.language.jvm.tasks.ProcessResources
 
@@ -78,6 +78,6 @@ fun ProcessResources.applyProperties(project: Project, files: Iterable<String>) 
     }
 }
 
-fun stonecutter(project: Project): StonecutterBuild {
-    return requireNotNull(project.extensions.findByType(StonecutterBuild::class.java)) { "Stonecutter build extension not found" }
+fun stonecutter(project: Project): StonecutterBuildExtension {
+    return requireNotNull(project.extensions.findByType(StonecutterBuildExtension::class.java)) { "Stonecutter build extension not found" }
 }

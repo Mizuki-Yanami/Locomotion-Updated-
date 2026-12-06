@@ -1,6 +1,6 @@
 package com.trainguy9512.locomotion.animation.driver;
 
-import com.trainguy9512.locomotion.animation.util.Interpolator;
+import com.trainguy9512.locomotion.util.Interpolator;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -34,7 +34,7 @@ public class VariableDriver<D> implements Driver<D> {
     }
 
     @Override
-    public D getInterpolatedValue(float partialTicks) {
+    public D getValueInterpolated(float partialTicks) {
         return interpolator.interpolate(this.previousValue, this.currentValue, partialTicks);
     }
 
@@ -42,7 +42,6 @@ public class VariableDriver<D> implements Driver<D> {
         return this.previousValue;
     }
 
-    @Override
     public D getCurrentValue() {
         return this.currentValue;
     }

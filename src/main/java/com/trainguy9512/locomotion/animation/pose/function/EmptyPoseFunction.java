@@ -1,7 +1,5 @@
 package com.trainguy9512.locomotion.animation.pose.function;
 
-import com.trainguy9512.locomotion.animation.data.PoseCalculationContext;
-import com.trainguy9512.locomotion.animation.data.PoseTickEvaluationContext;
 import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,8 +23,8 @@ public class EmptyPoseFunction implements PoseFunction<LocalSpacePose> {
     }
 
     @Override
-    public @NotNull LocalSpacePose compute(PoseCalculationContext context) {
-        LocalSpacePose pose = LocalSpacePose.of(context.jointSkeleton());
+    public @NotNull LocalSpacePose compute(FunctionInterpolationContext context) {
+        LocalSpacePose pose = LocalSpacePose.of(context.driverContainer().getJointSkeleton());
         if (!this.useReferencePose) {
             pose.setIdentity();
         }
@@ -34,7 +32,7 @@ public class EmptyPoseFunction implements PoseFunction<LocalSpacePose> {
     }
 
     @Override
-    public void tick(PoseTickEvaluationContext context) {
+    public void tick(FunctionEvaluationState evaluationState) {
 
     }
 

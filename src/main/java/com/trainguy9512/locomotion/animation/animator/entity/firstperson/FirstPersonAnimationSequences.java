@@ -9,7 +9,6 @@ public class FirstPersonAnimationSequences {
     public static final Identifier HAND_EMPTY_POSE = makeIdentifier("hand/empty/pose");
     public static final Identifier HAND_EMPTY_LOWER = makeIdentifier("hand/empty/lower");
     public static final Identifier HAND_EMPTY_RAISE = makeIdentifier("hand/empty/raise");
-    public static final Identifier HAND_EMPTY_ATTACK = makeIdentifier("hand/empty/attack");
     public static final Identifier HAND_EMPTY_MINE_SWING = makeIdentifier("hand/empty/mine_swing");
     public static final Identifier HAND_EMPTY_MINE_FINISH = makeIdentifier("hand/empty/mine_finish");
 
@@ -17,15 +16,9 @@ public class FirstPersonAnimationSequences {
     public static final Identifier HAND_TOOL_LOWER = makeIdentifier("hand/tool/lower");
     public static final Identifier HAND_TOOL_RAISE = makeIdentifier("hand/tool/raise");
     public static final Identifier HAND_TOOL_PICKAXE_MINE_SWING = makeIdentifier("hand/tool/pickaxe/mine_swing");
-    public static final Identifier HAND_TOOL_AXE_MINE_SWING = makeIdentifier("hand/tool/axe/mine_swing");
-    public static final Identifier HAND_TOOL_SHOVEL_MINE_SWING = makeIdentifier("hand/tool/shovel/mine_swing");
     public static final Identifier HAND_TOOL_PICKAXE_MINE_FINISH = makeIdentifier("hand/tool/pickaxe/mine_finish");
     public static final Identifier HAND_TOOL_PICKAXE_ATTACK = makeIdentifier("hand/tool/pickaxe/attack");
     public static final Identifier HAND_TOOL_USE = makeIdentifier("hand/tool/use");
-    public static final Identifier HAND_TOOL_SWORD_RAISE = makeIdentifier("hand/tool/sword/raise");
-    public static final Identifier HAND_TOOL_SWORD_ATTACK = makeIdentifier("hand/tool/sword/attack");
-    public static final Identifier HAND_TOOL_SWORD_ATTACK_CRITICAL = makeIdentifier("hand/tool/sword/attack_critical");
-    public static final Identifier HAND_TOOL_SWORD_ATTACK_SPRINT = makeIdentifier("hand/tool/sword/attack_sprint");
     public static final Identifier HAND_TOOL_SWORD_SWING_LEFT = makeIdentifier("hand/tool/sword/swing_left");
     public static final Identifier HAND_TOOL_SWORD_SWING_RIGHT = makeIdentifier("hand/tool/sword/swing_right");
     public static final Identifier HAND_TOOL_SWORD_SWING_DOWN = makeIdentifier("hand/tool/sword/swing_down");
@@ -43,7 +36,6 @@ public class FirstPersonAnimationSequences {
     public static final Identifier HAND_GENERIC_ITEM_ARROW_POSE = makeIdentifier("hand/generic_item/arrow_pose");
     public static final Identifier HAND_GENERIC_ITEM_FISHING_ROD_POSE = makeIdentifier("hand/generic_item/fishing_rod_pose");
     public static final Identifier HAND_GENERIC_ITEM_SHEARS_POSE = makeIdentifier("hand/generic_item/shears_pose");
-    public static final Identifier HAND_GENERIC_ITEM_FIXED_ITEM_POSE = makeIdentifier("hand/generic_item/fixed_item_pose");
 
     public static final Identifier HAND_GENERIC_ITEM_RAISE = makeIdentifier("hand/generic_item/raise");
     public static final Identifier HAND_GENERIC_ITEM_LOWER = makeIdentifier("hand/generic_item/lower");
@@ -56,7 +48,6 @@ public class FirstPersonAnimationSequences {
     public static final Identifier HAND_GENERIC_ITEM_SHEARS_USE = makeIdentifier("hand/generic_item/shears_use");
     public static final Identifier HAND_GENERIC_ITEM_BUCKET_COLLECT = makeIdentifier("hand/generic_item/bucket_collect");
     public static final Identifier HAND_GENERIC_ITEM_BUCKET_EMPTY = makeIdentifier("hand/generic_item/bucket_empty");
-    public static final Identifier HAND_GENERIC_ITEM_USE = makeIdentifier("hand/generic_item/use");
 
     public static final Identifier HAND_BRUSH_POSE = makeIdentifier("hand/brush/pose");
     public static final Identifier HAND_BRUSH_SIFT_LOOP = makeIdentifier("hand/brush/sift_loop");
@@ -97,14 +88,9 @@ public class FirstPersonAnimationSequences {
     public static final Identifier GROUND_MOVEMENT_POSE = makeIdentifier("ground_movement/pose");
     public static final Identifier GROUND_MOVEMENT_IDLE = makeIdentifier("ground_movement/idle");
     public static final Identifier GROUND_MOVEMENT_WALKING = makeIdentifier("ground_movement/walking");
-    public static final Identifier GROUND_MOVEMENT_SPRINTING = makeIdentifier("ground_movement/sprinting");
     public static final Identifier GROUND_MOVEMENT_WALK_TO_STOP = makeIdentifier("ground_movement/walk_to_stop");
-    public static final Identifier GROUND_MOVEMENT_RUN_TO_STOP = makeIdentifier("ground_movement/run_to_stop");
     public static final Identifier GROUND_MOVEMENT_JUMP = makeIdentifier("ground_movement/jump");
-    public static final Identifier GROUND_MOVEMENT_JUMP_RUNNING = GROUND_MOVEMENT_JUMP;//makeIdentifier("ground_movement/jump_running");
-    public static final Identifier GROUND_MOVEMENT_WALKING_TO_FALLING = makeIdentifier("ground_movement/walking_to_falling");
     public static final Identifier GROUND_MOVEMENT_FALLING_DOWN = makeIdentifier("ground_movement/falling_down");
-    public static final Identifier GROUND_MOVEMENT_FALLING_LOOP = makeIdentifier("ground_movement/falling_loop");
     public static final Identifier GROUND_MOVEMENT_FALLING_IN_PLACE = makeIdentifier("ground_movement/falling_in_place");
     public static final Identifier GROUND_MOVEMENT_FALLING_UP = makeIdentifier("ground_movement/falling_up");
     public static final Identifier GROUND_MOVEMENT_LAND = makeIdentifier("ground_movement/land");

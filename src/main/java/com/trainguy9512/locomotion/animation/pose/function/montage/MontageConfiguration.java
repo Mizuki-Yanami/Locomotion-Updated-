@@ -1,12 +1,12 @@
 package com.trainguy9512.locomotion.animation.pose.function.montage;
 
 import com.google.common.collect.Maps;
-import com.trainguy9512.locomotion.animation.data.DriverGetter;
-import com.trainguy9512.locomotion.animation.data.PoseTickEvaluationContext;
+import com.trainguy9512.locomotion.animation.data.OnTickDriverContainer;
 import com.trainguy9512.locomotion.animation.joint.skeleton.BlendMask;
+import com.trainguy9512.locomotion.animation.pose.function.PoseFunction;
 import com.trainguy9512.locomotion.animation.pose.function.SequenceReferencePoint;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import com.trainguy9512.locomotion.animation.util.Transition;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Transition;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,15 +34,13 @@ import java.util.function.Function;
  *                                          animation and then add it to the start frame of the provided additive base pose resource location.
  * @param additiveBasePoseProvider          Base pose provider added back to the additive animation.
  * @param additiveReferencePosePoint        Point in the animation sequence to use as the reference pose.
- * @param blendIntensity                    The weight in which this montage is blended into the base pose. Default is 1.
- * @param isMirrored                        Should the animation be mirrored?
  */
 public record MontageConfiguration(
         String identifier,
         List<String> slots,
         Identifier animationSequence,
-        Function<DriverGetter, Float> playRateFunction,
-        Map<String, Consumer<PoseTickEvaluationContext>> timeMarkerBindings,
+        Function<OnTickDriverContainer, Float> playRateFunction,
+        Map<String, Consumer<PoseFunction.FunctionEvaluationState>> timeMarkerBindings,
         @Nullable BlendMask blendMask,
         Transition transitionIn,
         Transition transitionOut,
@@ -50,10 +48,8 @@ public record MontageConfiguration(
         float transitionOutCrossfadeWeight,
         TimeSpan cooldownDuration,
         boolean isAdditive,
-        Function<DriverGetter, Identifier> additiveBasePoseProvider,
-        SequenceReferencePoint additiveReferencePosePoint,
-        float blendIntensity,
-        boolean isMirrored
+        Function<OnTickDriverContainer, Identifier> additiveBasePoseProvider,
+        SequenceReferencePoint additiveReferencePosePoint
 ) {
 
     public static Builder builder(String identifier, Identifier animationSequence) {
@@ -78,7 +74,7 @@ public record MontageConfiguration(
         for (String slot : this.slots) {
             builder.playsInSlot(slot);
         }
-        for (Map.Entry<String, Consumer<PoseTickEvaluationContext>> entry : this.timeMarkerBindings.entrySet()) {
+        for (Map.Entry<String, Consumer<PoseFunction.FunctionEvaluationState>> entry : this.timeMarkerBindings.entrySet()) {
             builder.bindToTimeMarker(entry.getKey(), entry.getValue());
         }
         if (this.isAdditive) {
@@ -92,8 +88,8 @@ public record MontageConfiguration(
         private final String identifier;
         private final Identifier animationSequence;
         private final List<String> slots;
-        private Function<DriverGetter, Float> playRateFunction;
-        private Map<String, Consumer<PoseTickEvaluationContext>> timeMarkerBindings;
+        private Function<OnTickDriverContainer, Float> playRateFunction;
+        private Map<String, Consumer<PoseFunction.FunctionEvaluationState>> timeMarkerBindings;
         private BlendMask blendMask;
         private Transition transitionIn;
         private Transition transitionOut;
@@ -101,10 +97,8 @@ public record MontageConfiguration(
         private float transitionOutCrossfadeWeight;
         private TimeSpan cooldownDuration;
         private boolean isAdditive;
-        private Function<DriverGetter, Identifier> additiveBasePoseProvider;
+        private Function<OnTickDriverContainer, Identifier> additiveBasePoseProvider;
         private SequenceReferencePoint additiveReferencePosePoint;
-        private float blendIntensity;
-        private boolean isMirrored;
 
 
         private Builder(String identifier, Identifier animationSequence) {
@@ -122,8 +116,6 @@ public record MontageConfiguration(
             this.isAdditive = false;
             this.additiveBasePoseProvider = null;
             this.additiveReferencePosePoint = SequenceReferencePoint.BEGINNING;
-            this.blendIntensity = 1;
-            this.isMirrored = false;
         }
 
         /**
@@ -151,7 +143,7 @@ public record MontageConfiguration(
          * time a montage is played, with the constant play rate for the whole animation decided then.
          * @param playRate              Play rate function.
          */
-        public Builder setPlayRate(Function<DriverGetter, Float> playRate) {
+        public Builder setPlayRate(Function<OnTickDriverContainer, Float> playRate) {
             this.playRateFunction = playRate;
             return this;
         }
@@ -195,7 +187,7 @@ public record MontageConfiguration(
          * @param timeMarkerIdentifier  String identifier for the time marker, pointing to the associated time marker in the sequence file.
          * @param binding               Event to fire every time this time marker is passed when the sequence player is playing.
          */
-        public Builder bindToTimeMarker(String timeMarkerIdentifier, Consumer<PoseTickEvaluationContext> binding) {
+        public Builder bindToTimeMarker(String timeMarkerIdentifier, Consumer<PoseFunction.FunctionEvaluationState> binding) {
             this.timeMarkerBindings.computeIfPresent(timeMarkerIdentifier, (identifier, existingBinding) -> existingBinding.andThen(binding));
             this.timeMarkerBindings.putIfAbsent(timeMarkerIdentifier, binding);
             return this;
@@ -243,29 +235,12 @@ public record MontageConfiguration(
          * @param additiveBasePoseProvider          Base pose provider, retrieved every time a montage of this configuration is fired.
          */
         public Builder makeAdditive(
-                Function<DriverGetter, Identifier> additiveBasePoseProvider,
+                Function<OnTickDriverContainer, Identifier> additiveBasePoseProvider,
                 SequenceReferencePoint additiveReferencePosePoint
         ) {
             this.isAdditive = true;
             this.additiveBasePoseProvider = additiveBasePoseProvider;
             this.additiveReferencePosePoint = additiveReferencePosePoint;
-            return this;
-        }
-
-        /**
-         * Sets the blend intensity for this montage. 0 means the montage does not get blended into the pose function, 0.5 means the
-         * montage is only blended halfway, and 1 means the montage is blended as normal.
-         */
-        public Builder setBlendIntensity(float blendIntensity) {
-            this.blendIntensity = blendIntensity;
-            return this;
-        }
-
-        /**
-         * Sets whether the animation in the montage should be mirrored or not
-         */
-        public Builder setIsMirrored(boolean isMirrored) {
-            this.isMirrored = isMirrored;
             return this;
         }
 
@@ -284,9 +259,7 @@ public record MontageConfiguration(
                     this.cooldownDuration,
                     this.isAdditive,
                     this.additiveBasePoseProvider,
-                    this.additiveReferencePosePoint,
-                    this.blendIntensity,
-                    this.isMirrored
+                    this.additiveReferencePosePoint
             );
         }
     }

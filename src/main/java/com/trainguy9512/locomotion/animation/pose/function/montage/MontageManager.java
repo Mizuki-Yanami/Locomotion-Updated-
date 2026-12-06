@@ -1,15 +1,15 @@
 package com.trainguy9512.locomotion.animation.pose.function.montage;
 
 import com.trainguy9512.locomotion.animation.data.AnimationDataContainer;
-import com.trainguy9512.locomotion.animation.data.DriverGetter;
+import com.trainguy9512.locomotion.animation.data.OnTickDriverContainer;
 import com.trainguy9512.locomotion.animation.driver.VariableDriver;
 import com.trainguy9512.locomotion.animation.joint.JointChannel;
 import com.trainguy9512.locomotion.animation.joint.skeleton.JointSkeleton;
 import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
 import com.trainguy9512.locomotion.animation.sequence.AnimationSequence;
 import com.trainguy9512.locomotion.resource.LocomotionResources;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import com.trainguy9512.locomotion.animation.util.Transition;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Transition;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
@@ -18,11 +18,11 @@ import java.util.Objects;
 
 public class MontageManager {
 
-    private final DriverGetter driverGetter;
+    private final AnimationDataContainer animationDataContainer;
     private final List<MontageInstance> montageStack;
 
-    public MontageManager(DriverGetter driverGetter) {
-        this.driverGetter = driverGetter;
+    public MontageManager(AnimationDataContainer animationDataContainer) {
+        this.animationDataContainer = animationDataContainer;
         this.montageStack = new ArrayList<>();
     }
 
@@ -53,7 +53,7 @@ public class MontageManager {
                 }
             }
         }
-        this.montageStack.addLast(MontageInstance.of(configuration, this.driverGetter));
+        this.montageStack.addLast(MontageInstance.of(configuration, this.animationDataContainer));
     }
 
     /**
@@ -150,11 +150,11 @@ public class MontageManager {
         private LocalSpacePose additiveBasePose;
         private LocalSpacePose additiveSubtractionPose;
 
-        private MontageInstance(MontageConfiguration configuration, DriverGetter driverGetter) {
+        private MontageInstance(MontageConfiguration configuration, OnTickDriverContainer driverContainer) {
             this.ticksElapsed = VariableDriver.ofFloat(() -> configuration.startTimeOffset().inTicks());
             this.configuration = configuration;
 
-            this.playRate = configuration.playRateFunction().apply(driverGetter);
+            this.playRate = configuration.playRateFunction().apply(driverContainer);
             this.tickLength = LocomotionResources.getOrThrowAnimationSequence(configuration.animationSequence()).length().inTicks();
 
             this.hasBeenInterrupted = false;
@@ -162,7 +162,7 @@ public class MontageManager {
             this.interruptTransition = Transition.INSTANT;
 
             if (configuration.isAdditive()) {
-                this.additiveBasePoseLocation = configuration.additiveBasePoseProvider().apply(driverGetter);
+                this.additiveBasePoseLocation = configuration.additiveBasePoseProvider().apply(driverContainer);
             } else {
                 this.additiveBasePoseLocation = null;
             }
@@ -170,8 +170,8 @@ public class MontageManager {
             this.additiveSubtractionPose = null;
         }
 
-        private static MontageInstance of(MontageConfiguration configuration, DriverGetter driverGetter) {
-            return new MontageInstance(configuration, driverGetter);
+        private static MontageInstance of(MontageConfiguration configuration, OnTickDriverContainer driverContainer) {
+            return new MontageInstance(configuration, driverContainer);
         }
 
         private void tick() {
@@ -187,11 +187,21 @@ public class MontageManager {
             }
         }
 
+        private boolean getWeightIsFull(float partialTicks) {
+            float interpolatedTimeElapsed = this.ticksElapsed.getValueInterpolated(partialTicks);
+            if (interpolatedTimeElapsed > this.configuration.startTimeOffset().inTicks() + this.configuration.transitionIn().duration().inTicks()) {
+                if (interpolatedTimeElapsed < this.tickLength - (this.configuration.transitionOut().duration().inTicks() * this.configuration.transitionOutCrossfadeWeight())) {
+                    return !this.hasBeenInterrupted;
+                }
+            }
+            return false;
+        }
+
         private LocalSpacePose getPose(JointSkeleton jointSkeleton, float partialTicks) {
             LocalSpacePose pose = AnimationSequence.samplePose(
                     jointSkeleton,
                     this.configuration.animationSequence(),
-                    TimeSpan.ofTicks(this.ticksElapsed.getInterpolatedValue(partialTicks)),
+                    TimeSpan.ofTicks(this.ticksElapsed.getValueInterpolated(partialTicks)),
                     false
             );
             if (this.configuration.isAdditive()) {
@@ -205,12 +215,10 @@ public class MontageManager {
                     );
                 }
                 if (this.additiveSubtractionPose == null) {
-                    Identifier sequenceLocation = this.configuration.animationSequence();
-                    AnimationSequence sequence = LocomotionResources.getOrThrowAnimationSequence(sequenceLocation);
                     this.additiveSubtractionPose = AnimationSequence.samplePose(
                             jointSkeleton,
-                            sequenceLocation,
-                            this.configuration.startTimeOffset().interpolated(sequence.length(), this.configuration.additiveReferencePosePoint().getProgressThroughSequence()),
+                            this.configuration.animationSequence(),
+                            this.configuration.startTimeOffset(),
                             false
                     );
                     this.additiveSubtractionPose.invert();
@@ -219,39 +227,26 @@ public class MontageManager {
                 pose.multiply(this.additiveSubtractionPose, JointChannel.TransformSpace.COMPONENT);
                 pose.multiply(this.additiveBasePose, JointChannel.TransformSpace.COMPONENT);
             }
-            if (this.configuration.isMirrored()) {
-                pose = pose.mirrored();
-            }
             return pose;
         }
 
-        private boolean getWeightIsFull(float partialTicks) {
-            if (this.configuration.blendIntensity() != 1) {
-                return false;
-            }
-            if (!isInEntranceTransition(partialTicks) && !isInExitTransition(partialTicks)) {
-                return !this.hasBeenInterrupted;
-            }
-            return false;
-        }
-
         private boolean isInEntranceTransition(float partialTicks) {
-            float elapsedTicksInterpolated = this.ticksElapsed.getInterpolatedValue(partialTicks);
+            float elapsedTicksInterpolated = this.ticksElapsed.getValueInterpolated(partialTicks);
             float entranceTransitionEndTime = this.configuration.startTimeOffset().inTicks() + this.configuration.transitionIn().duration().inTicks();
-            return elapsedTicksInterpolated <= entranceTransitionEndTime;
+            return elapsedTicksInterpolated < entranceTransitionEndTime;
         }
 
         private boolean isInExitTransition(float partialTicks) {
-            float elapsedTicksInterpolated = this.ticksElapsed.getInterpolatedValue(partialTicks);
+            float elapsedTicksInterpolated = this.ticksElapsed.getValueInterpolated(partialTicks);
             float exitTransitionStartTime = this.tickLength - this.configuration.transitionOut().duration().inTicks() * this.configuration.transitionOutCrossfadeWeight();
             return elapsedTicksInterpolated > exitTransitionStartTime;
         }
 
         private float getWeight(float partialTicks) {
             if (this.getWeightIsFull(partialTicks)) {
-                return this.configuration.blendIntensity();
+                return 1;
             }
-            float elapsedTicksInterpolated = this.ticksElapsed.getInterpolatedValue(partialTicks);
+            float elapsedTicksInterpolated = this.ticksElapsed.getValueInterpolated(partialTicks);
 
             float entranceTransitionEndTime = this.configuration.startTimeOffset().inTicks() + this.configuration.transitionIn().duration().inTicks();
             float exitTransitionStartTime = this.tickLength - this.configuration.transitionOut().duration().inTicks() * this.configuration.transitionOutCrossfadeWeight();
@@ -269,11 +264,11 @@ public class MontageManager {
 //            if (this.hasBeenInterrupted) {
 //                weight *= (1 - Math.min((elapsedTicksInterpolated - this.interruptTick) / this.interruptTransition.duration().inTicks(), 1));
 //            }
-            return weight * this.configuration.blendIntensity();
+            return weight;
         }
 
         private float getInterruptWeight(float partialTicks) {
-            float elapsedTicksInterpolated = this.ticksElapsed.getInterpolatedValue(partialTicks);
+            float elapsedTicksInterpolated = this.ticksElapsed.getValueInterpolated(partialTicks);
             return 1 - (1 - Math.min((elapsedTicksInterpolated - this.interruptTick) / this.interruptTransition.duration().inTicks(), 1));
         }
     }

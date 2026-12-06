@@ -1,63 +1,68 @@
 package com.trainguy9512.locomotion.animation.pose.function.statemachine;
 
-import com.trainguy9512.locomotion.animation.data.PoseTickEvaluationContext;
+import com.trainguy9512.locomotion.animation.data.OnTickDriverContainer;
 import com.trainguy9512.locomotion.animation.driver.Driver;
 import com.trainguy9512.locomotion.animation.driver.DriverKey;
+import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
 import com.trainguy9512.locomotion.animation.pose.function.AnimationPlayer;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import com.trainguy9512.locomotion.animation.util.Transition;
-import net.minecraft.util.Tuple;
+import com.trainguy9512.locomotion.animation.pose.function.PoseFunction;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Transition;
+import com.trainguy9512.locomotion.util.Tuple;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public record StateTransition(
         String target,
-        Predicate<StateTransitionContext> conditionPredicate,
+        Predicate<TransitionContext> conditionPredicate,
         Transition transition,
         int priority,
-        Consumer<PoseTickEvaluationContext> onTransitionTakenListener,
+        Consumer<PoseFunction.FunctionEvaluationState> onTransitionTakenListener,
         boolean isAutomaticTransition
 ) implements Comparable<StateTransition> {
 
     private static final Logger LOGGER = LogManager.getLogger("Locomotion/StateTransition");
 
-    public static final Predicate<StateTransitionContext> ALWAYS_TRUE = transitionContext -> true;
-    public static final Predicate<StateTransitionContext> CURRENT_TRANSITION_FINISHED = transitionContext -> transitionContext.currentStateWeight() == 1 && transitionContext.previousStateWeight() == 1;
-    public static final Predicate<StateTransitionContext> MOST_RELEVANT_ANIMATION_PLAYER_IS_FINISHING = context -> hasMostRelevantAnimationPlayerFinished(context, 1f);
-    public static final Predicate<StateTransitionContext> MOST_RELEVANT_ANIMATION_PLAYER_HAS_FINISHED = context -> hasMostRelevantAnimationPlayerFinished(context, 0f);
+    public static final Predicate<TransitionContext> ALWAYS_TRUE = transitionContext -> true;
+    public static final Predicate<TransitionContext> CURRENT_TRANSITION_FINISHED = transitionContext -> transitionContext.currentStateWeight() == 1 && transitionContext.previousStateWeight() == 1;
+    public static final Predicate<TransitionContext> MOST_RELEVANT_ANIMATION_PLAYER_IS_FINISHING = makeMostRelevantAnimationPlayerFinishedCondition(1f);
+    public static final Predicate<TransitionContext> MOST_RELEVANT_ANIMATION_PLAYER_HAS_FINISHED = makeMostRelevantAnimationPlayerFinishedCondition(0f);
 
-    public static <D extends Driver<Boolean>> Predicate<StateTransitionContext> takeIfBooleanDriverTrue(DriverKey<D> booleanDriverKey) {
-        return transitionContext -> transitionContext.getDriverValue(booleanDriverKey);
+    public static <D extends Driver<Boolean>> Predicate<TransitionContext> takeIfBooleanDriverTrue(DriverKey<D> booleanDriverKey) {
+        return transitionContext -> transitionContext.driverContainer.getDriverValue(booleanDriverKey);
     }
 
-    public static Predicate<StateTransitionContext> takeIfTimeInStateLessThan(TimeSpan time) {
+    public static Predicate<TransitionContext> takeIfTimeInStateLessThan(TimeSpan time) {
         return context -> context.timeElapsedInCurrentState().inTicks() < time.inTicks();
     }
 
-    public static Predicate<StateTransitionContext> takeIfTimeInStateGreaterThan(TimeSpan time) {
+    public static Predicate<TransitionContext> takeIfTimeInStateGreaterThan(TimeSpan time) {
         return context -> context.timeElapsedInCurrentState().inTicks() > time.inTicks();
     }
 
-    public static boolean hasMostRelevantAnimationPlayerFinished(StateTransitionContext context, float crossFadeWeight) {
-        var potentialPlayer = context.findMostRelevantAnimationPlayer();
-        if (potentialPlayer.isPresent()) {
-            AnimationPlayer player = potentialPlayer.get();
-            float transitionTimeTicks = context.transitionDuration().inTicks() * crossFadeWeight;
-            Tuple<TimeSpan, TimeSpan> remainingTime = player.getRemainingTime();
+    public static Predicate<TransitionContext> makeMostRelevantAnimationPlayerFinishedCondition(float crossFadeWeight) {
+        return transitionContext -> {
+            var potentialPlayer = transitionContext.findMostRelevantAnimationPlayer();
+            if (potentialPlayer.isPresent()) {
+                AnimationPlayer player = potentialPlayer.get();
+                float transitionTimeTicks = transitionContext.transitionDuration().inTicks() * crossFadeWeight;
+                Tuple<TimeSpan, TimeSpan> remainingTime = player.getRemainingTime();
 
-            // Mid-animation
-            if (remainingTime.getA().inTicks() > remainingTime.getB().inTicks()) {
-                return transitionTimeTicks < remainingTime.getA().inTicks() && transitionTimeTicks >= remainingTime.getB().inTicks();
-                // Looping (remaining time wrapping around 0), but NOT stopped.
-            } else if (remainingTime.getA().inTicks() < remainingTime.getB().inTicks()) {
-                return transitionTimeTicks < remainingTime.getA().inTicks();
+                // Mid-animation
+                if (remainingTime.getA().inTicks() > remainingTime.getB().inTicks()) {
+                    return transitionTimeTicks < remainingTime.getA().inTicks() && transitionTimeTicks >= remainingTime.getB().inTicks();
+                    // Looping (remaining time wrapping around 0), but NOT stopped.
+                } else if (remainingTime.getA().inTicks() < remainingTime.getB().inTicks()) {
+                    return transitionTimeTicks < remainingTime.getA().inTicks();
+                }
             }
-        }
-        return false;
+            return false;
+        };
     }
 
     /**
@@ -76,10 +81,10 @@ public record StateTransition(
 
     public static class Builder {
         private final String target;
-        private Predicate<StateTransitionContext> conditionPredicate;
+        private Predicate<TransitionContext> conditionPredicate;
         private Transition transition;
         private int priority;
-        private Consumer<PoseTickEvaluationContext> onTransitionTakenListener;
+        private Consumer<PoseFunction.FunctionEvaluationState> onTransitionTakenListener;
         private boolean canInterruptOtherTransitions;
         private boolean automaticTransition;
         private float automaticTransitionCrossfadeWeight;
@@ -89,7 +94,7 @@ public record StateTransition(
             this.target = target;
             this.transition = Transition.SINGLE_TICK;
             this.priority = 50;
-            this.onTransitionTakenListener = context -> {};
+            this.onTransitionTakenListener = evaluationState -> {};
             this.canInterruptOtherTransitions = true;
             this.automaticTransition = false;
             this.automaticTransitionCrossfadeWeight = 1f;
@@ -129,28 +134,8 @@ public record StateTransition(
          *
          * @param conditionPredicate Function that returns true or false based on the transition context.
          */
-        public final Builder isTakenIfTrue(Predicate<StateTransitionContext> conditionPredicate) {
+        public final Builder isTakenIfTrue(Predicate<TransitionContext> conditionPredicate) {
             this.conditionPredicate = conditionPredicate;
-            return this;
-        }
-
-        /**
-         * Sets the predicate for this transition to be based on whether the provided boolean driver is true or not.
-         *
-         * @param driverKey             Driver key to use to get if the value is true or not.
-         */
-        public final <D extends Driver<Boolean>> Builder isTakenIfBooleanDriverTrue(DriverKey<D> driverKey) {
-            this.conditionPredicate = context -> context.getDriverValue(driverKey);
-            return this;
-        }
-
-        /**
-         * Sets the predicate for this transition to be based on whether the provided boolean driver is false or not.
-         *
-         * @param driverKey             Driver key to use to get if the value is false or not.
-         */
-        public final <D extends Driver<Boolean>> Builder isTakenIfBooleanDriverFalse(DriverKey<D> driverKey) {
-            this.conditionPredicate = context -> !context.getDriverValue(driverKey);
             return this;
         }
 
@@ -183,7 +168,7 @@ public record StateTransition(
          *
          * <p>Multiple events can be chained together with multiple calls to this method.</p>
          */
-        public Builder bindToOnTransitionTaken(Consumer<PoseTickEvaluationContext> onTransitionTaken) {
+        public Builder bindToOnTransitionTaken(Consumer<PoseFunction.FunctionEvaluationState> onTransitionTaken) {
             this.onTransitionTakenListener = this.onTransitionTakenListener.andThen(onTransitionTaken);
             return this;
         }
@@ -199,10 +184,27 @@ public record StateTransition(
                 this.conditionPredicate = this.conditionPredicate.and(StateTransition.CURRENT_TRANSITION_FINISHED);
             }
             if (this.automaticTransition) {
-                this.conditionPredicate = this.conditionPredicate.or(context -> hasMostRelevantAnimationPlayerFinished(context, this.automaticTransitionCrossfadeWeight));
+                this.conditionPredicate = this.conditionPredicate.or(makeMostRelevantAnimationPlayerFinishedCondition(this.automaticTransitionCrossfadeWeight));
             }
             return new StateTransition(this.target, this.conditionPredicate, this.transition, this.priority, this.onTransitionTakenListener, this.automaticTransition);
         }
     }
 
+    public record TransitionContext(
+            OnTickDriverContainer driverContainer,
+            TimeSpan timeElapsedInCurrentState,
+            float currentStateWeight,
+            float previousStateWeight,
+            PoseFunction<LocalSpacePose> currentStateInput,
+            TimeSpan transitionDuration
+    ) {
+        public static TransitionContext of(OnTickDriverContainer dataContainer, TimeSpan timeElapsedInCurrentState, float currentStateWeight, float previousStateWeight, PoseFunction<LocalSpacePose> currentStateInput, TimeSpan transitionDuration) {
+            return new TransitionContext(dataContainer, timeElapsedInCurrentState, currentStateWeight, previousStateWeight, currentStateInput, transitionDuration);
+        }
+
+        public Optional<AnimationPlayer> findMostRelevantAnimationPlayer() {
+            Optional<PoseFunction<?>> foundPoseFunction = this.currentStateInput.searchDownChainForMostRelevant(poseFunction -> poseFunction instanceof AnimationPlayer);
+            return foundPoseFunction.map(poseFunction -> (AnimationPlayer) poseFunction);
+        }
+    }
 }

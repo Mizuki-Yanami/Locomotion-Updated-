@@ -64,12 +64,7 @@ public class TriggerDriver implements Driver<Boolean> {
     }
 
     @Override
-    public Boolean getInterpolatedValue(float partialTicks) {
-        return this.getCurrentValue();
-    }
-
-    @Override
-    public Boolean getCurrentValue() {
+    public Boolean getValueInterpolated(float partialTicks) {
         return this.hasBeenTriggered();
     }
 

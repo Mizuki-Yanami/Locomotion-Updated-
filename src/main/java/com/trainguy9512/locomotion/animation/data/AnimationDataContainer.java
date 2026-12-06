@@ -1,27 +1,24 @@
 package com.trainguy9512.locomotion.animation.data;
 
 import com.google.common.collect.Maps;
-import com.trainguy9512.locomotion.access.MatrixModelPart;
 import com.trainguy9512.locomotion.animation.animator.JointAnimator;
 import com.trainguy9512.locomotion.animation.driver.Driver;
 import com.trainguy9512.locomotion.animation.driver.VariableDriver;
 import com.trainguy9512.locomotion.animation.driver.DriverKey;
 import com.trainguy9512.locomotion.animation.joint.skeleton.JointSkeleton;
 import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
-import com.trainguy9512.locomotion.animation.pose.ModelPartSpacePose;
 import com.trainguy9512.locomotion.animation.pose.function.PoseFunction;
 import com.trainguy9512.locomotion.animation.pose.function.cache.CachedPoseContainer;
 import com.trainguy9512.locomotion.animation.pose.function.montage.MontageManager;
 import com.trainguy9512.locomotion.resource.LocomotionResources;
-import com.trainguy9512.locomotion.animation.util.Interpolator;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import net.minecraft.client.model.Model;
-import net.minecraft.client.model.geom.ModelPart;
+import com.trainguy9512.locomotion.util.Interpolator;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import net.minecraft.util.profiling.Profiler;
+import net.minecraft.util.profiling.ProfilerFiller;
 
 import java.util.Map;
-import java.util.function.Function;
 
-public class AnimationDataContainer implements DriverGetter {
+public class AnimationDataContainer implements PoseCalculationDataContainer, OnTickDriverContainer {
 
     private final Map<DriverKey<? extends Driver<?>>, Driver<?>> drivers;
     private final CachedPoseContainer savedCachedPoseContainer;
@@ -31,7 +28,6 @@ public class AnimationDataContainer implements DriverGetter {
     private final JointSkeleton jointSkeleton;
     private final DriverKey<VariableDriver<LocalSpacePose>> perTickCalculatedPoseDriverKey;
     private final DriverKey<VariableDriver<Long>> gameTimeTicksDriverKey;
-    private final JointAnimator.PoseCalculationFrequency poseCalculationFrequency;
 
     private AnimationDataContainer(JointAnimator<?> jointAnimator) {
         this.drivers = Maps.newHashMap();
@@ -42,8 +38,6 @@ public class AnimationDataContainer implements DriverGetter {
         this.jointSkeleton = LocomotionResources.getOrThrowJointSkeleton(jointAnimator.getJointSkeleton());
         this.perTickCalculatedPoseDriverKey = DriverKey.of("per_tick_calculated_pose", () -> VariableDriver.ofInterpolatable(() -> LocalSpacePose.of(jointSkeleton), Interpolator.LOCAL_SPACE_POSE));
         this.gameTimeTicksDriverKey = DriverKey.of("game_time", () -> VariableDriver.ofConstant(() -> 0L));
-        this.poseCalculationFrequency = jointAnimator.getPoseCalulationFrequency();
-
         this.tick();
     }
 
@@ -59,11 +53,11 @@ public class AnimationDataContainer implements DriverGetter {
         this.montageManager.tick();
         this.drivers.values().forEach(Driver::tick);
         this.getDriver(this.gameTimeTicksDriverKey).setValue(this.getDriver(this.gameTimeTicksDriverKey).getCurrentValue() + 1);
-        this.poseFunction.tick(new PoseTickEvaluationContext(
+        this.poseFunction.tick(PoseFunction.FunctionEvaluationState.of(
                 this,
                 this.montageManager,
                 false,
-                this.getDriverValue(this.gameTimeTicksDriverKey)
+                this.getDriver(this.gameTimeTicksDriverKey).getCurrentValue()
         ));
     }
 
@@ -73,13 +67,17 @@ public class AnimationDataContainer implements DriverGetter {
 
     public LocalSpacePose computePose(float partialTicks) {
         this.savedCachedPoseContainer.clearCaches();
-        return this.poseFunction.compute(new PoseCalculationContext(
+        return this.poseFunction.compute(PoseFunction.FunctionInterpolationContext.of(
                 this,
-                this.jointSkeleton,
                 this.montageManager,
                 partialTicks,
                 TimeSpan.ofTicks(this.getInterpolatedDriverValue(gameTimeTicksDriverKey, 1) + partialTicks)
         ));
+    }
+
+    @Override
+    public JointSkeleton getJointSkeleton() {
+        return this.jointSkeleton;
     }
 
     public DriverKey<VariableDriver<LocalSpacePose>> getPerTickCalculatedPoseDriverKey() {
@@ -94,8 +92,9 @@ public class AnimationDataContainer implements DriverGetter {
         return this.drivers;
     }
 
+    @Override
     public <D, R extends Driver<D>> D getInterpolatedDriverValue(DriverKey<R> driverKey, float partialTicks) {
-        return this.getDriver(driverKey).getInterpolatedValue(partialTicks);
+        return this.getDriver(driverKey).getValueInterpolated(partialTicks);
     }
 
     @Override
@@ -109,22 +108,8 @@ public class AnimationDataContainer implements DriverGetter {
         return (R) this.drivers.computeIfAbsent(driverKey, DriverKey::createInstance);
     }
 
-    private JointSkeleton getJointSkeleton() {
-        return this.jointSkeleton;
-    }
-
-    public ModelPartSpacePose getInterpolatedAnimationPose(float partialTicks){
-        LocalSpacePose pose = switch (this.poseCalculationFrequency) {
-            case CALCULATE_EVERY_FRAME -> this.computePose(partialTicks);
-            case CALCULATE_ONCE_PER_TICK -> this.getInterpolatedDriverValue(this.getPerTickCalculatedPoseDriverKey(), partialTicks);
-        };
-        return pose.convertedToComponentSpace().convertedToModelPartSpace();
-    }
-
-    public <S> void setupAnimWithAnimationPose(Model<S> model, float partialTicks){
-        model.resetPose();
-
-        ModelPartSpacePose pose = this.getInterpolatedAnimationPose(partialTicks);
-        pose.setupAnimOnModel(model);
+    @Override
+    public long getCurrentTick() {
+        return this.getDriverValue(this.gameTimeTicksDriverKey);
     }
 }

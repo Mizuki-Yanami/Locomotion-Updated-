@@ -1,8 +1,12 @@
 package com.trainguy9512.locomotion.animation.joint;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.trainguy9512.locomotion.animation.util.Interpolator;
+import com.trainguy9512.locomotion.animation.sequence.AnimationSequence;
+import com.trainguy9512.locomotion.resource.LocomotionResources;
+import com.trainguy9512.locomotion.util.Interpolator;
+import com.trainguy9512.locomotion.util.TimeSpan;
 import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.resources.Identifier;
 import org.joml.*;
 
 public final class JointChannel {
@@ -22,7 +26,7 @@ public final class JointChannel {
     }
 
     public static JointChannel of(JointChannel jointChannel){
-        return JointChannel.of(jointChannel.getTransform(), jointChannel.visibility);
+        return JointChannel.of(jointChannel.transform, jointChannel.visibility);
     }
 
     public static JointChannel ofPartPose(PartPose partPose){

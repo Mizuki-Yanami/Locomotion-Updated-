@@ -1,8 +1,8 @@
 package com.trainguy9512.locomotion.animation.driver;
 
-import com.trainguy9512.locomotion.animation.util.Easing;
-import com.trainguy9512.locomotion.animation.util.Interpolator;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Easing;
+import com.trainguy9512.locomotion.util.Interpolator;
+import com.trainguy9512.locomotion.util.TimeSpan;
 
 import java.util.function.Supplier;
 
@@ -40,8 +40,8 @@ public class TimerDriver extends VariableDriver<Float> {
     }
 
     @Override
-    public Float getInterpolatedValue(float partialTicks) {
-        return this.easing.ease(super.getInterpolatedValue(partialTicks));
+    public Float getValueInterpolated(float partialTicks) {
+        return this.easing.ease(super.getValueInterpolated(partialTicks));
     }
 
     @Override

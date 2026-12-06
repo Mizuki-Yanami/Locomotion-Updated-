@@ -1,10 +1,13 @@
 package com.trainguy9512.locomotion.animation.driver;
 
-import com.trainguy9512.locomotion.animation.util.Interpolator;
+import com.trainguy9512.locomotion.LocomotionMain;
+import com.trainguy9512.locomotion.util.Interpolator;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
 import java.util.function.BiFunction;
 import java.util.function.BinaryOperator;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 public class SpringDriver<D> extends VariableDriver<D> {
@@ -86,8 +89,8 @@ public class SpringDriver<D> extends VariableDriver<D> {
     }
 
     @Override
-    public D getInterpolatedValue(float partialTicks) {
-        D interpolatedValue = super.getInterpolatedValue(partialTicks);
+    public D getValueInterpolated(float partialTicks) {
+        D interpolatedValue = super.getValueInterpolated(partialTicks);
         if (this.returnsDelta) {
             D targetInterpolatedValue = this.interpolator.interpolate(this.previousTargetValue, this.currentTargetValue, partialTicks);
             return this.addition.apply(targetInterpolatedValue, this.multiplication.apply(interpolatedValue, -1f));

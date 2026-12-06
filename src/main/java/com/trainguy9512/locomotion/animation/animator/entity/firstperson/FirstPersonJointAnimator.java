@@ -2,10 +2,6 @@ package com.trainguy9512.locomotion.animation.animator.entity.firstperson;
 
 import com.trainguy9512.locomotion.LocomotionMain;
 import com.trainguy9512.locomotion.animation.animator.entity.LivingEntityJointAnimator;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonHandPoseSwitching;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonShield;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonSpear;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonSpyglass;
 import com.trainguy9512.locomotion.animation.data.*;
 import com.trainguy9512.locomotion.animation.driver.VariableDriver;
 import com.trainguy9512.locomotion.animation.joint.JointChannel;
@@ -13,11 +9,10 @@ import com.trainguy9512.locomotion.animation.joint.skeleton.BlendMask;
 import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
 import com.trainguy9512.locomotion.animation.pose.function.*;
 import com.trainguy9512.locomotion.animation.pose.function.cache.CachedPoseContainer;
-import com.trainguy9512.locomotion.animation.pose.function.montage.MontageConfiguration;
 import com.trainguy9512.locomotion.animation.pose.function.montage.MontageManager;
-import com.trainguy9512.locomotion.animation.util.Easing;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import com.trainguy9512.locomotion.animation.util.Transition;
+import com.trainguy9512.locomotion.util.Easing;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Transition;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.player.LocalPlayer;
@@ -90,20 +85,6 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
             .defineForJoint(LEFT_ARM_JOINT, 1f)
             .build();
 
-    public static String getArmJoint(HumanoidArm arm) {
-        return switch (arm) {
-            case LEFT -> LEFT_ARM_JOINT;
-            case RIGHT -> RIGHT_ARM_JOINT;
-        };
-    }
-
-    public static String getItemJoint(HumanoidArm arm) {
-        return switch (arm) {
-            case LEFT -> LEFT_ITEM_JOINT;
-            case RIGHT -> RIGHT_ITEM_JOINT;
-        };
-    }
-
     @Override
     public void postProcessModelParts(EntityModel<AvatarRenderState> entityModel, AvatarRenderState entityRenderState) {
     }
@@ -138,25 +119,14 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
                 ));
 
         PoseFunction<LocalSpacePose> pose = BlendPosesFunction.builder(cachedPoseContainer.getOrThrow(MAIN_HAND_POSE_CACHE))
-                .addBlendInput(cachedPoseContainer.getOrThrow(OFF_HAND_POSE_CACHE), context -> 1f, LEFT_SIDE_MASK)
-                .addBlendInput(composedCameraPoseFunction, context -> 1f, CAMERA_MASK)
+                .addBlendInput(cachedPoseContainer.getOrThrow(OFF_HAND_POSE_CACHE), evaluationState -> 1f, LEFT_SIDE_MASK)
+                .addBlendInput(composedCameraPoseFunction, evaluationState -> 1f, CAMERA_MASK)
                 .build();
 
-        // Offsetting the hands from the config on the X axis prior to the two handed animations.
-        pose = FirstPersonArmOffset.constructWithArmXOffset(pose);
-
-        // Blending in the two handed animations.
         pose = FirstPersonTwoHandedActions.constructPoseFunction(pose, cachedPoseContainer);
 
-        // Offsetting the hands from the config on the Y and Z axis after to the two handed animations.
-        pose = FirstPersonArmOffset.constructWithArmYZOffset(pose);
-
-        // Offsetting the hands based on the shield state machine. Also offsetting the hands for attack animations.
+        // Offsetting the hands based on the shield state machine.
         pose = FirstPersonShield.constructWithHandsOffsetByShield(cachedPoseContainer, pose);
-        pose = FirstPersonAttackAnimations.constructWithOffsetOffHandAttack(pose);
-
-        // Punch mining animation
-//        pose = FirstPersonMining.constructWithPunchMiningPoseFunction(pose);
 
         // Adding in the movement animations.
         pose = FirstPersonMovement.constructWithMovementAnimations(pose, cachedPoseContainer);
@@ -165,7 +135,7 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
         pose = BlendPosesFunction.builder(pose)
                 .addBlendInput(
                         EmptyPoseFunction.of(),
-                        functioncontext -> 1 - LocomotionMain.CONFIG.data().firstPersonPlayer.cameraShakeMasterIntensity,
+                        functionEvaluationState -> 1 - LocomotionMain.CONFIG.data().firstPersonPlayer.cameraShakeMasterIntensity,
                         FirstPersonJointAnimator.CAMERA_MASK
                 )
                 .build();
@@ -174,17 +144,16 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
         pose = MirrorFunction.of(pose, context -> Minecraft.getInstance().options.mainHand().get() == HumanoidArm.LEFT);
 
 
-//         Movement direction offset
         pose = JointTransformerFunction.localOrParentSpaceBuilder(pose, ARM_BUFFER_JOINT)
-//                        .setTranslation(
-//                                context -> context.getDriverValue(FirstPersonDrivers.MOVEMENT_DIRECTION_OFFSET).mul(1.5f, new Vector3f()),
-//                                JointChannel.TransformType.ADD,
-//                                JointChannel.TransformSpace.COMPONENT
-//                        )
+                        .setTranslation(
+                                context -> context.driverContainer().getInterpolatedDriverValue(FirstPersonDrivers.MOVEMENT_DIRECTION_OFFSET, context.partialTicks()).mul(1.5f, new Vector3f()),
+                                JointChannel.TransformType.ADD,
+                                JointChannel.TransformSpace.COMPONENT
+                        )
                         .setRotationEuler(
                                 context -> {
-                                    Vector3f main_rotation = context.getDriverValue(FirstPersonDrivers.CAMERA_ROTATION_DAMPING);
-                                    float z_rotation = context.getDriverValue(FirstPersonDrivers.CAMERA_Z_ROTATION_DAMPING);
+                                    Vector3f main_rotation = context.driverContainer().getInterpolatedDriverValue(FirstPersonDrivers.CAMERA_ROTATION_DAMPING, context.partialTicks());
+                                    float z_rotation = context.driverContainer().getInterpolatedDriverValue(FirstPersonDrivers.CAMERA_Z_ROTATION_DAMPING, context.partialTicks());
                                     return new Vector3f(main_rotation.x, main_rotation.y, z_rotation).mul(-0.15f, -0.15f, -0.08f, new Vector3f());
                                 },
                                 JointChannel.TransformType.ADD,
@@ -201,10 +170,9 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
     }
 
     @Override
-    public void extractAnimationData(LocalPlayer player, DriverGetter driverContainer, MontageManager montageManager){
+    public void extractAnimationData(LocalPlayer player, OnTickDriverContainer driverContainer, MontageManager montageManager){
 
         this.extractMovementPoseData(player, driverContainer);
-        this.handleGroundMovementMontages(player, driverContainer, montageManager);
         this.extractItemData(player, driverContainer);
 
         //? if >= 1.21.5 {
@@ -217,29 +185,24 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
         FirstPersonSpear.extractSpearData(player, driverContainer, montageManager);
         //? }
 
-        this.extractAttackConditionData(player, driverContainer);
         this.handleMontagesFromTriggerDrivers(player, driverContainer, montageManager);
         this.extractInteractionHandData(player, driverContainer, montageManager);
         this.extractDampedCameraData(player, driverContainer, montageManager);
     }
 
-    public void extractMovementPoseData(LocalPlayer player, DriverGetter driverContainer) {
+    public void extractMovementPoseData(LocalPlayer player, OnTickDriverContainer driverContainer) {
         driverContainer.getDriver(FirstPersonDrivers.MODIFIED_WALK_SPEED).setValue(player.walkAnimation.speed());
-        driverContainer.getDriver(FirstPersonDrivers.WALK_DISTANCE).setValue(player.walkAnimation.position());
         driverContainer.getDriver(FirstPersonDrivers.HORIZONTAL_MOVEMENT_SPEED).setValue(new Vector3f((float) (player.getX() - player.xo), 0.0f, (float) (player.getZ() - player.zo)).length());
         driverContainer.getDriver(FirstPersonDrivers.VERTICAL_MOVEMENT_SPEED).setValue((float) (player.getY() - player.yo));
-        driverContainer.getDriver(FirstPersonDrivers.FALL_DISTANCE).setValue((float) player.fallDistance);
 
         driverContainer.getDriver(FirstPersonDrivers.IS_IN_RIPTIDE).setValue(player.isAutoSpinAttack());
         driverContainer.getDriver(FirstPersonDrivers.IS_MOVING).setValue(player.input.keyPresses.forward() || player.input.keyPresses.backward() || player.input.keyPresses.left() || player.input.keyPresses.right());
-        driverContainer.getDriver(FirstPersonDrivers.IS_SPRINTING).setValue(player.isSprinting());
         driverContainer.getDriver(FirstPersonDrivers.IS_ON_GROUND).setValue(player.onGround());
         driverContainer.getDriver(FirstPersonDrivers.IS_JUMPING).setValue(player.input.keyPresses.jump());
         driverContainer.getDriver(FirstPersonDrivers.IS_CROUCHING).setValue(player.isCrouching());
         driverContainer.getDriver(FirstPersonDrivers.IS_UNDERWATER).setValue(player.isUnderWater() || (player.isInWater() && !player.onGround()));
         driverContainer.getDriver(FirstPersonDrivers.IS_PASSENGER).setValue(player.isPassenger());
-        driverContainer.getDriver(FirstPersonDrivers.HAS_SCREEN_OPEN).setValue(Minecraft.getInstance().screen != null);
-
+        driverContainer.getDriver(FirstPersonDrivers.HAS_SCREEN_OPEN).setValue(Minecraft.getInstance().gui.screen() != null);
         boolean isSwimmingUnderwater = player.getPose() == Pose.SWIMMING
                 && player.isInWater()
                 && !driverContainer.getDriverValue(FirstPersonDrivers.IS_USING_MAIN_HAND_ITEM)
@@ -248,28 +211,7 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
         driverContainer.getDriver(FirstPersonDrivers.IS_SWIMMING_UNDERWATER).setValue(isSwimmingUnderwater);
     }
 
-    public void handleGroundMovementMontages(LocalPlayer player, DriverGetter driverContainer, MontageManager montageManager) {
-        // If the player is on the ground now and was not on the ground last tick, play the land montage.
-        if (!driverContainer.getDriver(FirstPersonDrivers.IS_ON_GROUND).getPreviousValue() && driverContainer.getDriver(FirstPersonDrivers.IS_ON_GROUND).getCurrentValue()) {
-            // If the player has only been falling for a short period of time, play the soft land.
-            MontageConfiguration landMontage = FirstPersonMontages.GROUND_MOVEMENT_LAND_MONTAGE;
-            float fallDistance = driverContainer.getDriver(FirstPersonDrivers.FALL_DISTANCE).getPreviousValue();
-            float fallMontageBlendIntensity = Math.clamp(fallDistance / 3f, 0.4f, 1.1f);
-            float fallMontagePlayRate = 1 - Math.clamp(fallDistance / 15f, 0f, 0.1f);
-            landMontage = landMontage.makeBuilderCopy(landMontage.identifier(), landMontage.animationSequence())
-                    .setBlendIntensity(fallMontageBlendIntensity)
-                    .setPlayRate(d -> fallMontagePlayRate)
-                    .build();
-            montageManager.playMontage(landMontage);
-        }
-
-        // If the player is jumping, cancel the montages.
-        if (driverContainer.getDriverValue(FirstPersonDrivers.IS_JUMPING)) {
-            montageManager.interruptMontagesInSlot(FirstPersonMontages.FALLING_LAND_SLOT, Transition.SINGLE_TICK);
-        }
-    }
-
-    public void extractItemData(LocalPlayer player, DriverGetter driverContainer) {
+    public void extractItemData(LocalPlayer player, OnTickDriverContainer driverContainer) {
         for (InteractionHand hand : InteractionHand.values()) {
             VariableDriver<ItemStack> itemDriver = driverContainer.getDriver(FirstPersonDrivers.getItemDriver(hand));
             VariableDriver<ItemStack> itemCopyReferenceDriver = driverContainer.getDriver(FirstPersonDrivers.getItemCopyReferenceDriver(hand));
@@ -279,18 +221,18 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
         }
     }
 
-    public void handleMontagesFromTriggerDrivers(LocalPlayer player, DriverGetter driverContainer, MontageManager montageManager) {
+    public void handleMontagesFromTriggerDrivers(LocalPlayer player, OnTickDriverContainer driverContainer, MontageManager montageManager) {
         driverContainer.getDriver(FirstPersonDrivers.HAS_DROPPED_ITEM).runAndConsumeIfTriggered(() -> {
             montageManager.playMontage(FirstPersonMontages.USE_MAIN_HAND_MONTAGE);
         });
         driverContainer.getDriver(FirstPersonDrivers.HAS_ATTACKED).runAndConsumeIfTriggered(() -> {
-            FirstPersonAttackAnimations.tryPlayingAttackAnimation(driverContainer, montageManager);
+            FirstPersonAttackAnimations.playAttackAnimation(driverContainer, montageManager);
         });
         if (driverContainer.getDriver(FirstPersonDrivers.IS_MINING).getCurrentValue()) {
             montageManager.interruptMontagesInSlot(FirstPersonMontages.MAIN_HAND_ATTACK_SLOT, Transition.builder(TimeSpan.ofTicks(2)).build());
         }
         driverContainer.getDriver(FirstPersonDrivers.HAS_BLOCKED_ATTACK).runAndConsumeIfTriggered(() -> montageManager.playMontage(FirstPersonMontages.SHIELD_BLOCK_IMPACT_MONTAGE));
-        driverContainer.getDriver(FirstPersonDrivers.LAST_USED_SWING_TIME).setValue(player.swingTime);
+        driverContainer.getDriver(FirstPersonDrivers.LAST_USED_SWING_TIME).setValue(0);
 
 
         // Consuming the item swap trigger driver
@@ -299,24 +241,7 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
 
     }
 
-    public void extractAttackConditionData(LocalPlayer player, DriverGetter driverContainer) {
-        boolean meetsCriticalAttackConditions = player.fallDistance > 0.0
-                && !player.onGround()
-                && !player.onClimbable()
-                && !player.isInWater()
-                && !player.isMobilityRestricted()
-                && !player.isPassenger()
-                && !player.isSprinting();
-
-        boolean meetsSprintAttackConditions = driverContainer.getDriver(FirstPersonDrivers.IS_SPRINTING).getPreviousValue();
-        if (meetsCriticalAttackConditions) {
-            meetsSprintAttackConditions = false;
-        }
-        driverContainer.getDriver(FirstPersonDrivers.MEETS_CRITICAL_ATTACK_CONDITIONS).setValue(meetsCriticalAttackConditions);
-        driverContainer.getDriver(FirstPersonDrivers.MEETS_SPRINT_ATTACK_CONDITIONS).setValue(meetsSprintAttackConditions);
-    }
-
-    public void extractInteractionHandData(LocalPlayer dataReference, DriverGetter driverContainer, MontageManager montageManager) {
+    public void extractInteractionHandData(LocalPlayer dataReference, OnTickDriverContainer driverContainer, MontageManager montageManager) {
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack itemInHand = driverContainer.getDriverValue(FirstPersonDrivers.getItemDriver(hand));
             ItemStack renderedItemInHand = driverContainer.getDriverValue(FirstPersonDrivers.getRenderedItemDriver(hand));
@@ -358,7 +283,7 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
         }
     }
 
-//    public void extractHandSwapData(LocalPlayer dataReference, DriverGetter driverContainer, MontageManager montageManager) {
+//    public void extractHandSwapData(LocalPlayer dataReference, OnTickDriverContainer driverContainer, MontageManager montageManager) {
 //        ItemStack currentMainHandItem = driverContainer.getDriver(FirstPersonDrivers.getItemDriver(InteractionHand.MAIN_HAND)).getCurrentValue();
 //        ItemStack previousOffHandItem = driverContainer.getDriver(FirstPersonDrivers.getItemDriver(InteractionHand.OFF_HAND)).getPreviousValue();
 //
@@ -374,7 +299,7 @@ public class FirstPersonJointAnimator implements LivingEntityJointAnimator<Local
 //        }
 //    }
 
-    public void extractDampedCameraData(LocalPlayer dataReference, DriverGetter driverContainer, MontageManager montageManager) {
+    public void extractDampedCameraData(LocalPlayer dataReference, OnTickDriverContainer driverContainer, MontageManager montageManager) {
         Vector3f velocity = new Vector3f((float) (dataReference.getX() - dataReference.xo), (float) (dataReference.getY() - dataReference.yo), (float) (dataReference.getZ() - dataReference.zo));
         // We don't want vertical velocity to be factored into the movement direction offset as much as the horizontal velocity.
         velocity.mul(1, 0f, 1).mul(dataReference.isSprinting() ? 4f : 3f).min(new Vector3f(1)).max(new Vector3f(-1));

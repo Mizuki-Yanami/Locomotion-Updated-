@@ -1,16 +1,13 @@
 package com.trainguy9512.locomotion.animation.pose.function.statemachine;
 
 import com.google.common.collect.Maps;
-import com.trainguy9512.locomotion.animation.data.DriverGetter;
-import com.trainguy9512.locomotion.animation.data.PoseTickEvaluationContext;
 import com.trainguy9512.locomotion.animation.driver.DriverKey;
 import com.trainguy9512.locomotion.animation.driver.VariableDriver;
 import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
-import com.trainguy9512.locomotion.animation.data.PoseCalculationContext;
 import com.trainguy9512.locomotion.animation.pose.function.PoseFunction;
 import com.trainguy9512.locomotion.animation.pose.function.TimeBasedPoseFunction;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import com.trainguy9512.locomotion.animation.util.Transition;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Transition;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +34,7 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
     private static final Logger LOGGER = LogManager.getLogger("Locomotion/StateMachineFunction");
 
     private final Map<String, StateDefinition> states;
-    private final Function<DriverGetter, String> initialStateFunction;
+    private final Function<FunctionEvaluationState, String> initialStateFunction;
     private final List<StateBlendLayer> stateBlendLayerStack;
 
     private long lastUpdateTick;
@@ -46,11 +43,11 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
 
     private StateMachineFunction(
             Map<String, StateDefinition> states,
-            Function<DriverGetter, String> initialStateFunction,
+            Function<FunctionEvaluationState, String> initialStateFunction,
             boolean resetsUponRelevant,
             List<DriverKey<VariableDriver<String>>> driversToUpdateOnStateChanged
     ) {
-        super(context -> true, context -> 1f, TimeSpan.ZERO);
+        super(evaluationState -> true, evaluationState -> 1f, TimeSpan.ZERO);
         this.states = states;
         this.initialStateFunction = initialStateFunction;
         this.stateBlendLayerStack = new ArrayList<>();
@@ -61,7 +58,7 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
     }
 
     @Override
-    public @NotNull LocalSpacePose compute(PoseCalculationContext context) {
+    public @NotNull LocalSpacePose compute(FunctionInterpolationContext context) {
         // If the list of active states is empty, throw an error because this should never be the case unless something has gone wrong.
         if(this.stateBlendLayerStack.isEmpty()){
             LOGGER.error("State machine active states list found to be empty. Throwing error...");
@@ -83,7 +80,7 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
             for (StateBlendLayer stateBlendLayer : this.stateBlendLayerStack.subList(1, stateBlendLayerStack.size())) {
                 pose.interpolatedByTransition(
                         layerStackPoses.get(stateBlendLayer.identifier),
-                        stateBlendLayer.weight.getInterpolatedValue(context.partialTicks()),
+                        stateBlendLayer.weight.getValueInterpolated(context.partialTicks()),
                         stateBlendLayer.entranceTransition.transition(),
                         null
                 );
@@ -93,19 +90,20 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
     }
 
     @Override
-    public void tick(PoseTickEvaluationContext context) {
+    public void tick(FunctionEvaluationState evaluationState) {
         // Add to the current elapsed ticks
-        super.tick(context);
+        super.tick(evaluationState);
 
-        this.takeInitialStateIfResetting(context);
+        this.takeInitialStateIfResetting(evaluationState);
+        this.lastUpdateTick = evaluationState.currentTick();
 
-        Optional<StateTransition> potentialStateTransition = this.testForOutboundTransition(context);
+        Optional<StateTransition> potentialStateTransition = this.testForOutboundTransition(evaluationState);
 
         // If there is a transition occurring, add a new state blend layer instance to the layer stack, and resets the elapsed time in the state machine.
         String stateBeingEntered = null;
         if (potentialStateTransition.isPresent()) {
             StateTransition transition = potentialStateTransition.get();
-            this.takeTransition(context, transition);
+            this.takeTransition(evaluationState, transition);
             stateBeingEntered = transition.target();
         }
 
@@ -113,17 +111,17 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
         this.stateBlendLayerStack.forEach(StateBlendLayer::tick);
         this.popOverriddenStates();
 
-        this.tickPoseFunctionsInActiveStates(context, stateBeingEntered);
+        this.tickPoseFunctionsInActiveStates(evaluationState, stateBeingEntered);
     }
 
-    private void takeInitialStateIfResetting(PoseTickEvaluationContext context) {
+    private void takeInitialStateIfResetting(FunctionEvaluationState evaluationState) {
         // If the state machine has no active states, initialize it using the initial state function.
         // If the state machine is just now becoming relevant again after not being relevant, re-initialize it.
         boolean layerStackIsEmpty = this.stateBlendLayerStack.isEmpty();
-        boolean hasBecomeRelevant = context.currentTick() - 1 > this.lastUpdateTick;
+        boolean hasBecomeRelevant = evaluationState.currentTick() - 1 > this.lastUpdateTick;
         if (layerStackIsEmpty || (hasBecomeRelevant && this.resetsUponRelevant)) {
             this.stateBlendLayerStack.clear();
-            String initialStateIdentifier = this.initialStateFunction.apply(context);
+            String initialStateIdentifier = this.initialStateFunction.apply(evaluationState);
             if (this.states.containsKey(initialStateIdentifier)) {
                 this.stateBlendLayerStack.addLast(new StateBlendLayer(
                         initialStateIdentifier,
@@ -136,10 +134,9 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
                 throw new IllegalStateException("Initial state " + initialStateIdentifier + " not found to be present in the state machine");
             }
         }
-        this.lastUpdateTick = context.currentTick();
     }
 
-    private Optional<StateTransition> testForOutboundTransition(PoseTickEvaluationContext context) {
+    private Optional<StateTransition> testForOutboundTransition(FunctionEvaluationState evaluationState) {
         // Get the current active state
         String currentActiveStateIdentifier = this.stateBlendLayerStack.getLast().identifier;
         StateDefinition currentActiveStateDefinition = this.states.get(currentActiveStateIdentifier);
@@ -151,8 +148,8 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
                     boolean transitionTargetIncludedInThisMachine = this.states.containsKey(stateTransition.target());
                     boolean targetIsNotCurrentActiveState = !Objects.equals(stateTransition.target(), currentActiveStateIdentifier);
                     if(transitionTargetIncludedInThisMachine && targetIsNotCurrentActiveState){
-                        StateTransitionContext transitionContext = new StateTransitionContext(
-                                context,
+                        StateTransition.TransitionContext transitionContext = StateTransition.TransitionContext.of(
+                                evaluationState.driverContainer(),
                                 TimeSpan.ofTicks(this.ticksElapsed.getCurrentValue()),
                                 this.stateBlendLayerStack.getLast().weight.getCurrentValue(),
                                 this.stateBlendLayerStack.getLast().weight.getPreviousValue(),
@@ -172,11 +169,11 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
                 .findFirst();
     }
 
-    private void takeTransition(PoseTickEvaluationContext context, StateTransition transition) {
-        transition.onTransitionTakenListener().accept(context);
+    private void takeTransition(FunctionEvaluationState evaluationState, StateTransition transition) {
+        transition.onTransitionTakenListener().accept(evaluationState);
         this.driversToUpdateOnStateChanged.forEach(driverKey -> {
             LOGGER.info(driverKey.getIdentifier());
-            context.getDriver(driverKey).setValue(transition.target());
+            evaluationState.driverContainer().getDriver(driverKey).setValue(transition.target());
         });
         this.stateBlendLayerStack.addLast(new StateBlendLayer(transition.target(), transition));
         this.resetTime();
@@ -197,12 +194,12 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
         this.stateBlendLayerStack.removeAll(inactiveLayers);
     }
 
-    private void tickPoseFunctionsInActiveStates(PoseTickEvaluationContext context, @Nullable String stateBeingEntered) {
+    private void tickPoseFunctionsInActiveStates(FunctionEvaluationState evaluationState, @Nullable String stateBeingEntered) {
         for (String stateIdentifier : this.getStatesInLayerStack()) {
             StateDefinition stateDefinition = this.states.get(stateIdentifier);
             PoseFunction<?> statePoseFunction = stateDefinition.inputFunction;
             boolean shouldResetStatePoseFunction = Objects.equals(stateBeingEntered, stateIdentifier) && stateDefinition.resetUponEntry;
-            statePoseFunction.tick(shouldResetStatePoseFunction ? context.markedForReset() : context);
+            statePoseFunction.tick(shouldResetStatePoseFunction ? evaluationState.markedForReset() : evaluationState);
         }
     }
 
@@ -278,20 +275,20 @@ public class StateMachineFunction extends TimeBasedPoseFunction<LocalSpacePose> 
      *
      * @param entryStateFunction        Function to determine the entry state
      */
-    public static Builder builder(Function<DriverGetter, String> entryStateFunction) {
+    public static Builder builder(Function<FunctionEvaluationState, String> entryStateFunction) {
         return new Builder(entryStateFunction);
     }
 
     public static class Builder {
 
-        private final Function<DriverGetter, String> initialState;
+        private final Function<FunctionEvaluationState, String> initialState;
         private final Map<String, StateDefinition> states;
         private final List<StateAlias> stateAliases;
 
         private boolean resetUponRelevant;
         private final List<DriverKey<VariableDriver<String>>> driversToUpdateOnStateChanged;
 
-        protected Builder(Function<DriverGetter, String> initialState) {
+        protected Builder(Function<FunctionEvaluationState, String> initialState) {
             this.initialState = initialState;
             this.states = Maps.newHashMap();
             this.stateAliases = new ArrayList<>();

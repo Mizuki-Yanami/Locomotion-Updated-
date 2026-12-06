@@ -1,33 +1,27 @@
 package com.trainguy9512.locomotion.animation.pose.function.montage;
 
-import com.trainguy9512.locomotion.animation.data.PoseTickEvaluationContext;
 import com.trainguy9512.locomotion.animation.pose.LocalSpacePose;
-import com.trainguy9512.locomotion.animation.data.PoseCalculationContext;
 import com.trainguy9512.locomotion.animation.pose.function.PoseFunction;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Optional;
 import java.util.function.Predicate;
 
-public record MontageSlotFunction(PoseFunction<LocalSpacePose> input, String slot, boolean blocksEvaluation) implements PoseFunction<LocalSpacePose> {
-
-    public static MontageSlotFunction of(PoseFunction<LocalSpacePose> inputPose, String slot, boolean blocksEvaluation) {
-        return new MontageSlotFunction(inputPose, slot, blocksEvaluation);
-    }
+public record MontageSlotFunction(PoseFunction<LocalSpacePose> input, String slot) implements PoseFunction<LocalSpacePose> {
 
     public static MontageSlotFunction of(PoseFunction<LocalSpacePose> inputPose, String slot) {
-        return new MontageSlotFunction(inputPose, slot, true);
+        return new MontageSlotFunction(inputPose, slot);
     }
 
     @Override
-    public @NotNull LocalSpacePose compute(PoseCalculationContext context) {
-        return context.montageManager().getLayeredSlotPose(this.input.compute(context), this.slot, context.jointSkeleton(), context.partialTicks());
+    public @NotNull LocalSpacePose compute(FunctionInterpolationContext context) {
+        return context.montageManager().getLayeredSlotPose(this.input.compute(context), this.slot, context.driverContainer().getJointSkeleton(), context.partialTicks());
     }
 
     @Override
-    public void tick(PoseTickEvaluationContext context) {
-        if (!context.montageManager().areAnyMontagesInSlotFullyOverriding(this.slot) || !blocksEvaluation) {
-            this.input.tick(context);
+    public void tick(FunctionEvaluationState evaluationState) {
+        if (!evaluationState.montageManager().areAnyMontagesInSlotFullyOverriding(this.slot)) {
+            this.input.tick(evaluationState);
         }
     }
 

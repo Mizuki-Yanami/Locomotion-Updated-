@@ -2,12 +2,11 @@ package com.trainguy9512.locomotion.animation.animator.entity.firstperson;
 
 import com.google.common.collect.Maps;
 import com.trainguy9512.locomotion.LocomotionMain;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonHandPoses;
-import com.trainguy9512.locomotion.animation.data.DriverGetter;
+import com.trainguy9512.locomotion.animation.data.OnTickDriverContainer;
 import com.trainguy9512.locomotion.animation.pose.function.montage.MontageConfiguration;
 import com.trainguy9512.locomotion.animation.pose.function.montage.MontageManager;
-import com.trainguy9512.locomotion.animation.util.TimeSpan;
-import com.trainguy9512.locomotion.animation.util.Transition;
+import com.trainguy9512.locomotion.util.TimeSpan;
+import com.trainguy9512.locomotion.util.Transition;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
@@ -102,7 +101,7 @@ public class FirstPersonItemUpdateAnimations {
         }
     }
 
-    public static void testForAndPlayItemUpdateAnimations(DriverGetter driverContainer, MontageManager montageManager, InteractionHand hand) {
+    public static void testForAndPlayItemUpdateAnimations(OnTickDriverContainer driverContainer, MontageManager montageManager, InteractionHand hand) {
         if (driverContainer.getDriverValue(FirstPersonDrivers.HAS_DROPPED_ITEM)) {
             return;
         }
