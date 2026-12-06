@@ -1,6 +1,6 @@
 # 🚂 Locomotion
 
-This is an unofficial fork of Locomotion, updated for versions 26.x and later.
+This is an unofficial fork of Locomotion, updated for versions 26.x and later. (Only Fabric)
 
 (Formerly known as Trainguy's Animation Overhaul)
 
