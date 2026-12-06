@@ -119,7 +119,7 @@ public class LocomotionResources implements PreparableReloadListener {
     private static <D> CompletableFuture<Map<Identifier, D>> loadJsonResources(ResourceManager manager, Executor backgroundExecutor, Class<D> type, String pathToListFrom, Consumer<Identifier> onSuccessfullyLoaded) {
         return CompletableFuture.supplyAsync(() -> {
             Predicate<Identifier> isAssetJson = Identifier -> Identifier.getPath().endsWith(".json");
-            Map<Identifier, Resource> foundResources = manager.listResources(pathToListFrom, isAssetJson);
+            Map<Identifier, Resource> foundResources = manager.listResources(pathToListFrom, id -> isAssetJson.test(id));
 
             Map<Identifier, D> deserializedResources = Maps.newHashMap();
             foundResources.forEach((Identifier, resource) -> {

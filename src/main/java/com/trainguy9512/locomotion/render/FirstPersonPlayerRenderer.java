@@ -2,23 +2,19 @@ package com.trainguy9512.locomotion.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.trainguy9512.locomotion.access.FirstPersonSingleBlockRenderer;
 import com.trainguy9512.locomotion.access.MatrixModelPart;
 import com.trainguy9512.locomotion.animation.animator.JointAnimatorDispatcher;
 import com.trainguy9512.locomotion.animation.animator.entity.firstperson.*;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonGenericItems;
-import com.trainguy9512.locomotion.animation.animator.entity.firstperson.handpose.FirstPersonHandPoses;
 import com.trainguy9512.locomotion.animation.data.AnimationDataContainer;
 import com.trainguy9512.locomotion.animation.joint.JointChannel;
-import com.trainguy9512.locomotion.animation.pose.ModelPartSpacePose;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.Model;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -26,6 +22,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.MapRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.resources.Identifier;
@@ -36,6 +33,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import org.jetbrains.annotations.NotNull;
@@ -51,8 +51,7 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
 
     private final Minecraft minecraft;
     private final EntityRenderDispatcher entityRenderDispatcher;
-    private final ItemRenderer itemRenderer;
-    private final BlockRenderDispatcher blockRenderer;
+
     private final ItemModelResolver itemModelResolver;
     private final JointAnimatorDispatcher jointAnimatorDispatcher;
 
@@ -64,76 +63,9 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
     public FirstPersonPlayerRenderer(EntityRendererProvider.Context context) {
         this.minecraft = Minecraft.getInstance();
         this.entityRenderDispatcher = context.getEntityRenderDispatcher();
-        this.itemRenderer = minecraft.getItemRenderer();
-        this.blockRenderer = context.getBlockRenderDispatcher();
+
         this.itemModelResolver = context.getItemModelResolver();
         this.jointAnimatorDispatcher = JointAnimatorDispatcher.getInstance();
-    }
-
-    public void renderLocomotionArmWithItem(float partialTick, PoseStack poseStack, SubmitNodeCollector nodeCollector, AbstractClientPlayer player, int combinedLight, InteractionHand hand) {
-
-        CURRENT_PARTIAL_TICKS = partialTick;
-        JointAnimatorDispatcher jointAnimatorDispatcher = JointAnimatorDispatcher.getInstance();
-
-        if (jointAnimatorDispatcher.getFirstPersonPlayerDataContainer().isEmpty()) {
-            return;
-        }
-        if (jointAnimatorDispatcher.getInterpolatedFirstPersonPlayerPose().isEmpty()) {
-            return;
-        }
-        // Getting the arm side
-        boolean leftHanded = this.minecraft.options.mainHand().get() == HumanoidArm.LEFT;
-        HumanoidArm side = hand == InteractionHand.MAIN_HAND ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
-        if (leftHanded) {
-            side = side.getOpposite();
-        }
-
-        AnimationDataContainer dataContainer = jointAnimatorDispatcher.getFirstPersonPlayerDataContainer().get();
-        ModelPartSpacePose pose = jointAnimatorDispatcher.getInterpolatedFirstPersonPlayerPose().get();
-
-        JointChannel armPose = pose.getJointChannel(FirstPersonJointAnimator.getArmJoint(side));
-        JointChannel itemPose = pose.getJointChannel(FirstPersonJointAnimator.getItemJoint(side));
-
-
-        //? if >= 1.21.9 {
-        AvatarRenderer<@NotNull AbstractClientPlayer> playerRenderer = this.entityRenderDispatcher.getPlayerRenderer(player);
-        //?} else {
-        /*PlayerRenderer playerRenderer = (PlayerRenderer)this.entityRenderDispatcher.getRenderer(abstractClientPlayer);
-         *///?}
-
-        // Posing the player model
-        PlayerModel playerModel = playerRenderer.getModel();
-//        playerModel.resetPose();
-        ModelPart armModelPart = playerModel.getArm(side);
-        ((MatrixModelPart)(Object)armModelPart).locomotion$setMatrix(armPose.getTransform());
-
-        // Rendering the arm
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.ZP.rotationDegrees(180));
-        this.renderArm(player, playerModel, side, poseStack, nodeCollector, combinedLight);
-
-        Identifier genericItemPoseIdentifier = dataContainer.getDriverValue(FirstPersonDrivers.getGenericItemPoseDriver(hand));
-        FirstPersonGenericItems.GenericItemPoseDefinition genericItemPoseDefinition = FirstPersonGenericItems.getOrThrowFromIdentifier(genericItemPoseIdentifier);
-        Identifier handPoseIdentifier = dataContainer.getDriverValue(FirstPersonDrivers.getHandPoseDriver(hand));
-        FirstPersonHandPoses.HandPoseDefinition handPose = FirstPersonHandPoses.getOrThrowFromIdentifier(handPoseIdentifier);
-        ItemRenderType itemRenderType = handPoseIdentifier == FirstPersonHandPoses.GENERIC_ITEM ? genericItemPoseDefinition.itemRenderType() : handPose.itemRenderType();
-
-        ItemStack item = getItemStackInHandToRender(dataContainer, player, hand);
-
-        this.renderItem(
-                player,
-                item,
-                poseStack,
-                itemPose,
-                nodeCollector,
-                combinedLight,
-                side,
-                hand,
-                itemRenderType
-        );
-
-
-        poseStack.popPose();
     }
 
     public void render(float partialTicks, PoseStack poseStack, SubmitNodeCollector nodeCollector, LocalPlayer player, int combinedLight) {
@@ -151,13 +83,13 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
                             JointChannel leftItemPose = animationPose.getJointChannel(FirstPersonJointAnimator.LEFT_ITEM_JOINT);
 
                             poseStack.pushPose();
-                            poseStack.mulPose(Axis.ZP.rotationDegrees(180));
+                            poseStack.rotateDegrees(Axis.ZP, 180);
 
 //                            poseStack.mulPose(Axis.YP.rotationDegrees(-player.getViewYRot(partialTicks)));
 //                            poseStack.mulPose(Axis.XP.rotationDegrees(-player.getViewXRot(partialTicks)));
 
                             //? if >= 1.21.9 {
-                            AvatarRenderer<AbstractClientPlayer> playerRenderer = this.entityRenderDispatcher.getPlayerRenderer(player);
+                            AvatarRenderer<AbstractClientPlayer> playerRenderer = (AvatarRenderer<AbstractClientPlayer>) (Object) this.entityRenderDispatcher.getRenderer(player);
                             //?} else {
                             /*PlayerRenderer playerRenderer = (PlayerRenderer)this.entityRenderDispatcher.getRenderer(abstractClientPlayer);
                             *///?}
@@ -203,6 +135,7 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
                             this.renderItem(
                                     player,
                                     rightHandItem,
+                                    ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
                                     poseStack,
                                     rightItemPose,
                                     nodeCollector,
@@ -214,6 +147,7 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
                             this.renderItem(
                                     player,
                                     leftHandItem,
+                                    ItemDisplayContext.THIRD_PERSON_LEFT_HAND,
                                     poseStack,
                                     leftItemPose,
                                     nodeCollector,
@@ -238,11 +172,11 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
                 )
         );
 
-        this.minecraft.gameRenderer.getFeatureRenderDispatcher().renderAllFeatures();
-        this.minecraft.renderBuffers().bufferSource().endBatch();
+
     }
 
-    private static ItemStack getItemStackInHandToRender(AnimationDataContainer dataContainer, AbstractClientPlayer localPlayer, InteractionHand hand) {
+    private static ItemStack getItemStackInHandToRender(AnimationDataContainer dataContainer, LocalPlayer localPlayer, InteractionHand hand) {
+        ItemStack driverItem = dataContainer.getDriverValue(FirstPersonDrivers.getItemDriver(hand));
         ItemStack driverRenderedItem = dataContainer.getDriverValue(FirstPersonDrivers.getRenderedItemDriver(hand));
         ItemStack playerItem = localPlayer.getItemInHand(hand);
 
@@ -282,7 +216,7 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
         Identifier skinTextureLocation = skin.body().texturePath();
 
         // Getting the model parts
-        ModelPart armModelPart = playerModel.getArm(arm);
+        ModelPart armModelPart = leftArm ? playerModel.leftArm : playerModel.rightArm;
         ModelPart sleeveModelPart = leftArm ? playerModel.leftSleeve : playerModel.rightSleeve;
         PlayerModelPart sleevePlayerModelPart = leftArm ? PlayerModelPart.LEFT_SLEEVE : PlayerModelPart.RIGHT_SLEEVE;
 
@@ -309,6 +243,7 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
     public void renderItem(
             LivingEntity entity,
             ItemStack itemStack,
+            ItemDisplayContext displayContext,
             PoseStack poseStack,
             JointChannel jointChannel,
             SubmitNodeCollector nodeCollector,
@@ -329,18 +264,53 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
             }
             switch (renderType) {
                 case MAP -> this.renderMap(nodeCollector, poseStack, itemStack, combinedLight);
-                case THIRD_PERSON_ITEM, MIRRORED_THIRD_PERSON_ITEM, ON_SHELF -> {
+                case THIRD_PERSON_ITEM, MIRRORED_THIRD_PERSON_ITEM -> {
                     //? if >= 1.21.9 {
 
-                    ItemDisplayContext displayContext = renderType.getItemDisplayContext(side);
                     ItemStackRenderState itemStackRenderState = new ItemStackRenderState();
                     this.itemModelResolver.updateForTopItem(itemStackRenderState, itemStack, displayContext, entity.level(), entity, entity.getId() + displayContext.ordinal());
                     itemStackRenderState.submit(poseStack, nodeCollector, combinedLight, OverlayTexture.NO_OVERLAY, 0);
 
                     //?} else if >= 1.21.5 {
                     /*this.itemRenderer.renderStatic(entity, itemStack, displayContext, poseStack, bufferSource, entity.level(), combinedLight, OverlayTexture.NO_OVERLAY, entity.getId() + displayContext.ordinal());
-                     *///?} else
+                    *///?} else
                     /*this.itemRenderer.renderStatic(entity, itemStackToRender, displayContext, side == HumanoidArm.LEFT, poseStack, buffer, entity.level(), combinedLight, OverlayTexture.NO_OVERLAY, entity.getId() + displayContext.ordinal());*/
+                }
+                case BLOCK_STATE -> {
+                    FirstPersonBlockItemRenderer.submit(
+                            itemStack,
+                            poseStack,
+                            nodeCollector,
+                            combinedLight,
+                            side
+                    );
+//
+//                    Block block = ((BlockItem)itemStack.getItem()).getBlock();
+//                    BlockState blockState = this.getDefaultBlockState(block);
+//
+//
+//                    if (block instanceof FenceGateBlock || block instanceof ConduitBlock) {
+//                        poseStack.translate(0, -0.4f, 0);
+//                    }
+//                    if (block instanceof SporeBlossomBlock) {
+//                        poseStack.translate(0, 1, 1);
+//                        poseStack.mulPose(Axis.XP.rotation(Mth.PI));
+//                    }
+//
+//                    this.renderBlock(nodeCollector, poseStack, blockState, combinedLight);
+//                    if (block instanceof WallBlock) {
+//                        this.renderWallBlock(blockState, poseStack, nodeCollector, combinedLight);
+//                    } else if (block instanceof FenceBlock) {
+//                        this.renderFenceBlock(blockState, poseStack, nodeCollector, combinedLight);
+//                    } else if (block instanceof BedBlock) {
+//                        this.renderBedBlock(blockState, poseStack, nodeCollector, combinedLight);
+//                    } else if (block instanceof DoorBlock) {
+//                        this.renderDoorBlock(blockState, poseStack, nodeCollector, combinedLight);
+//                    } else {
+
+//                        ((AlternateSingleBlockRenderer)(this.blockRenderer)).locomotion$renderSingleBlockWithEmission(blockState, poseStack, nodeCollector, combinedLight);
+//                        this.blockRenderer.renderSingleBlock(blockState, poseStack, bufferSource, combinedLight, OverlayTexture.NO_OVERLAY);
+//                    }
                 }
             }
             SHOULD_FLIP_ITEM_TRANSFORM = false;
@@ -348,7 +318,6 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
             poseStack.popPose();
         }
     }
-
 
     private static final RenderType MAP_BACKGROUND = RenderTypes.text(Identifier.withDefaultNamespace("textures/map/map_background.png"));
     private static final RenderType MAP_BACKGROUND_CHECKERBOARD = RenderTypes.text(
@@ -383,6 +352,7 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
     }
 
 
+
     public void transformCamera(PoseStack poseStack){
         if(this.minecraft.options.getCameraType().isFirstPerson()){
             this.jointAnimatorDispatcher.getInterpolatedFirstPersonPlayerPose().ifPresent(animationPose -> {
@@ -401,6 +371,23 @@ public class FirstPersonPlayerRenderer implements RenderLayerParent<AvatarRender
     @Override
     public @NotNull PlayerModel getModel() {
         assert minecraft.player != null;
-        return entityRenderDispatcher.getPlayerRenderer(minecraft.player).getModel();
+        return ((AvatarRenderer<AbstractClientPlayer>) (Object) entityRenderDispatcher.getRenderer(minecraft.player)).getModel();
     }
+
+//    private enum ItemRenderType {
+//        THIRD_PERSON_ITEM,
+//        DEFAULT_BLOCK_STATE,
+//        MAP;
+//
+//        public static ItemRenderType fromItemStack(ItemStack itemStack, FirstPersonHandPose handPose, FirstPersonGenericItemPose genericItemPose) {
+//            Item item = itemStack.getItem();
+//            if (handPose == FirstPersonHandPose.MAP) {
+//                return MAP;
+//            }
+//            if (genericItemPose.shouldRenderBlockstate() && item instanceof BlockItem && handPose == FirstPersonHandPose.GENERIC_ITEM) {
+//                return DEFAULT_BLOCK_STATE;
+//            }
+//            return THIRD_PERSON_ITEM;
+//        }
+//    }
 }
