@@ -7,7 +7,6 @@
   ],
   "client": [
     "debug.MixinDefaultPlayerSkin",
-    "game.MixinLevelChunk",
     "game.MixinMinecraft",
     "game.MixinMultiPlayerGameMode",
     "item.MixinBlocksAttacks",
@@ -16,18 +15,12 @@
     "item.property.MixinIsUsingItem",
     "item.property.MixinUseCycle",
     "item.property.MixinUseDuration",
-    "render.MixinBlockRenderDispatcher",
     "render.MixinEntityRenderDispatcher",
-    "render.MixinEntityRenderer",
-    "render.MixinEntityRenderState",
     "render.MixinFishingHookRenderer",
     "render.MixinGameRenderer",
     "render.MixinItemInHandRenderer",
-    "render.MixinLivingEntityRenderer",
-    "render.MixinModelFeatureRenderer",
-    "render.MixinModelPart",
-    "render.block_entity.MixinChestRenderer",
-    "render.block_entity.MixinShulkerBoxRenderer"
+    "render.MixinLivingEntityRenderState",
+    "render.MixinModelPart"
   ],
   "injectors": {
     "defaultRequire": 1

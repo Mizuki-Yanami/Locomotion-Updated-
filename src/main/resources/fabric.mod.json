@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": [
+    "James Pelter AKA Trainguy9512"
+  ],
+  "contributors": [
+    "Scott Smoker (Animation help)",
+    "Micah Preciado (Animation help)",
+    "Austan Todd (Animation help)",
+    "The Panda Oliver (Multi-version project setup)",
+    "Marvin \"MineToBlend\" (Original keyframe structure and easement class help)"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Trainguy9512/locomotion/",
+    "sources": "https://github.com/Trainguy9512/locomotion/"
+  },
+
+  "license": "LGPLv3",
+  "icon": "assets/locomotion/icon.png",
+
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.trainguy9512.locomotion.LocomotionFabric"
+    ],
+    "modmenu": [
+      "com.trainguy9512.locomotion.integration.ModMenuIntegration"
+    ],
+    "fabric-datagen": [
+      "com.trainguy9512.locomotion.LocomotionDataGenerator"
+    ]
+  },
+  "mixins": [
+    "${mod_id}-common.mixins.json",
+    "${mod_id}-fabric.mixins.json"
+  ],
+
+  "depends": {
+    "java": ">=25",
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": ">=${minecraft_version}"
+  }
+}
